@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "product": {
+      "title": "Product",
+      "description": "Garment product details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "sku": { "type": "string" },
+        "barcode": { "type": "string" },
+        "category": { "type": "string" },
+        "brand": { "type": "string" },
+        "description": { "type": "string" },
+        "images": { "type": "array" },
+        "price": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "stockQuantity": { "type": "number" },
+        "sizes": { "type": "array" },
+        "colors": { "type": "array" },
+        "tags": { "type": "array" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sku", "category", "price", "stockQuantity"]
+    },
+    "category": {
+      "title": "Category",
+      "description": "eCommerce product categories",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "description": { "type": "string" },
+        "displayOrder": { "type": "number" }
+      },
+      "required": ["name", "slug"]
+    },
+    "order": {
+      "title": "Order",
+      "description": "Customer purchase transaction details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "paymentStatus": { "type": "string" },
+        "orderStatus": { "type": "string" },
+        "shippingAddress": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "zipCode": { "type": "string" },
+        "trackingNumber": { "type": "string" },
+        "couponCode": { "type": "string" },
+        "discountApplied": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerName", "items", "totalAmount", "paymentMethod", "paymentStatus", "orderStatus", "createdAt"]
+    },
+    "inventory_log": {
+      "title": "InventoryLog",
+      "description": "Stock change history logs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "quantityChange": { "type": "number" },
+        "type": { "type": "string" },
+        "previousQty": { "type": "number" },
+        "newQty": { "type": "number" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "quantityChange", "type", "createdAt"]
+    },
+    "review": {
+      "title": "Review",
+      "description": "User reviews for products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviewText": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "userId", "userName", "rating", "reviewText", "status", "createdAt"]
+    },
+    "coupon": {
+      "title": "Coupon",
+      "description": "Discount coupons details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "discountType": { "type": "string" },
+        "discountValue": { "type": "number" },
+        "minPurchase": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountType", "discountValue", "isActive", "expiresAt"]
+    },
+    "banner": {
+      "title": "Banner",
+      "description": "Home promotional banner slide content",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "linkTo": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "displayOrder": { "type": "number" }
+      },
+      "required": ["imageUrl", "title", "isActive", "displayOrder"]
+    },
+    "user_profile": {
+      "title": "UserProfile",
+      "description": "Isolating customer contact profiles",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string" },
+        "shippingAddress": { "type": "string" },
+        "wishlist": { "type": "array" }
+      },
+      "required": ["email"]
+    },
+    "admin": {
+      "title": "Admin",
+      "description": "List of system operators authorized for full write controls",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "product",
+      "description": "Active clothing merchandise catalog"
+    },
+    "/categories/{categoryId}": {
+      "schema": "category",
+      "description": "Merchandising classifications and tabs"
+    },
+    "/orders/{orderId}": {
+      "schema": "order",
+      "description": "Checkout orders list"
+    },
+    "/inventory_logs/{logId}": {
+      "schema": "inventory_log",
+      "description": "Auditable stock level adjustments log"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "review",
+      "description": "Customer testimonials database"
+    },
+    "/coupons/{couponId}": {
+      "schema": "coupon",
+      "description": "Checkout discounts validation list"
+    },
+    "/banners/{bannerId}": {
+      "schema": "banner",
+      "description": "Hero slideshow placements"
+    },
+    "/users/{userId}": {
+      "schema": "user_profile",
+      "description": "Customers dynamic files and preference stores"
+    },
+    "/admins/{adminId}": {
+      "schema": "admin",
+      "description": "Internal operators registration directory"
+    }
+  }
+}

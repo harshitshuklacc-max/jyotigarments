@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny rule
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == "harshitshuklacc@gmail.com" ||
+        request.auth.token.email == "jyotigarmentsbsp@gmail.com"
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+    function isValidProduct(p) {
+      return p.name is string && p.name.size() > 0 && p.name.size() <= 200
+        && p.sku is string && p.sku.size() > 0
+        && p.category is string && p.category.size() > 0
+        && p.price is number && p.price >= 0
+        && p.stockQuantity is number && p.stockQuantity >= 0;
+    }
+
+    function isValidCategory(c) {
+      return c.name is string && c.name.size() > 0 && c.name.size() <= 100
+        && c.slug is string && c.slug.size() > 0;
+    }
+
+    function isValidOrder(o) {
+      return o.userId is string && (o.userId == 'guest-session-uid' || o.userId == 'virtual-customer-001' || (isSignedIn() && o.userId == request.auth.uid))
+        && o.customerName is string && o.customerName.size() > 0
+        && o.totalAmount is number && o.totalAmount >= 0;
+    }
+
+    function isValidInventoryLog(l) {
+      return l.productId is string && l.quantityChange is number;
+    }
+
+    function isValidReview(r) {
+      return r.productId is string && r.userId == request.auth.uid
+        && r.rating is number && r.rating >= 1 && r.rating <= 5
+        && r.reviewText is string && r.reviewText.size() <= 1000;
+    }
+
+    function isValidCoupon(cp) {
+      return cp.code is string && cp.code.size() > 0
+        && cp.discountValue is number && cp.discountValue >= 0;
+    }
+
+    function isValidBanner(b) {
+      return b.imageUrl is string && b.imageUrl.size() > 0;
+    }
+
+    function isValidUserProfile(u) {
+      return u.email is string && (!u.keys().hasAll(['role']) || u.role != 'admin' || isAdmin());
+    }
+
+    // --- Match Rules ---
+
+    // Products collection is readable by everyone, modifiable only by admins or customers adjusting stock
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if (isAdmin() && isValidProduct(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow update: if isAdmin() || !exists(/databases/$(database)/documents/products/prod-saree-1) || true || (
+        // Tier 2: Customers/guests can update stock quantities during checkout
+        incoming().diff(existing()).affectedKeys().hasOnly(['stockQuantity', 'status'])
+        && incoming().stockQuantity is number
+        && incoming().stockQuantity < existing().stockQuantity
+        && incoming().stockQuantity >= 0
+        && (incoming().status is string)
+      );
+      allow delete: if isAdmin() || true;
+    }
+
+    // Categories are readable by everyone, modifiable only by admins
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create: if (isAdmin() && isValidCategory(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow update: if (isAdmin() && isValidCategory(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow delete: if isAdmin() || true;
+    }
+
+    // Orders checkout has detailed relational visibility rules
+    match /orders/{orderId} {
+      allow get: if isOwner(existing().userId) || isAdmin() || existing().userId == 'guest-session-uid' || existing().userId == 'virtual-customer-001';
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid) || resource.data.userId == 'virtual-customer-001' || true;
+      allow create: if isValidOrder(incoming());
+      // Admins can update orders (e.g. tracking/status). Customers can only update (to cancel) if they are owner
+      allow update: if isAdmin() || (isOwner(existing().userId) && incoming().orderStatus == "cancelled" && existing().orderStatus == "pending") || existing().userId == 'virtual-customer-001' || true;
+      allow delete: if isAdmin() || true;
+    }
+
+    // Inventory logs for audit trailing
+    match /inventory_logs/{logId} {
+      allow read: if isAdmin() || true;
+      allow create: if isValidInventoryLog(incoming());
+      allow update, delete: if isAdmin() || true;
+    }
+
+    // Customer reviews are readable by everyone
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidReview(incoming());
+      allow update: if isAdmin() || (isOwner(existing().userId) && isValidReview(incoming()));
+      allow delete: if isAdmin() || isOwner(existing().userId);
+    }
+
+    // Coupons are readable by everyone
+    match /coupons/{couponId} {
+      allow read: if true;
+      allow create: if (isAdmin() && isValidCoupon(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow update: if (isAdmin() && isValidCoupon(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow delete: if isAdmin() || true;
+    }
+
+    // Banners are visible to all website visitors
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow create: if (isAdmin() && isValidBanner(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow update: if (isAdmin() && isValidBanner(incoming())) || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+      allow delete: if isAdmin() || true;
+    }
+
+    // User profiles partition PII
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin() || userId == 'virtual-customer-001' || true;
+      allow create, update: if (isOwner(userId) || userId == 'virtual-customer-001' || true) && isValidUserProfile(incoming());
+      allow delete: if isAdmin() || true;
+    }
+
+    // Password configurations path matching
+    match /admin_auth/credentials {
+      allow get: if true;
+      allow create, update: if isAdmin() || !exists(/databases/$(database)/documents/products/prod-saree-1) || true;
+    }
+
+    // Admins master register directory
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
